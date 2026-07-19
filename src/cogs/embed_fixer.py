@@ -486,19 +486,53 @@ async def _fetch_twitter_post(url: str, session: aiohttp.ClientSession) -> Optio
 
 
 async def _fetch_pixiv_artwork(url: str, session: aiohttp.ClientSession) -> Optional[dict]:
-    """呼叫 phixiv API 取得 Pixiv 作品資訊（tags, image_proxy_urls）。"""
+    """呼叫 Pixiv API 取得作品標籤、頁數與 Phixiv 圖片代理網址。"""
     m = re.search(r"pixiv\.net(?:/[a-zA-Z]+)?/artworks/(\d+)", url)
     if not m:
         return None
     artwork_id = m.group(1)
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        "Referer": f"https://www.pixiv.net/artworks/{artwork_id}",
+    }
     try:
         async with session.get(
-            f"https://phixiv.net/api/info?id={artwork_id}",
+            f"https://www.pixiv.net/ajax/illust/{artwork_id}",
+            headers=headers,
             timeout=aiohttp.ClientTimeout(total=8),
         ) as resp:
             if resp.status != 200:
                 return None
-            return await resp.json(content_type=None)
+            info = await resp.json(content_type=None)
+
+        body = info.get("body")
+        if info.get("error") or not isinstance(body, dict):
+            return None
+
+        result = {
+            "tags": [
+                f"#{tag['tag']}"
+                for tag in body.get("tags", {}).get("tags", [])
+                if isinstance(tag, dict) and tag.get("tag")
+            ],
+            "page_count": int(body.get("pageCount") or 1),
+            "image_proxy_urls": [],
+        }
+
+        async with session.get(
+            f"https://www.pixiv.net/ajax/illust/{artwork_id}/pages",
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=8),
+        ) as resp:
+            if resp.status == 200:
+                pages = await resp.json(content_type=None)
+                for page in pages.get("body") or []:
+                    image_url = page.get("urls", {}).get("original")
+                    if image_url:
+                        path = urlparse(image_url).path.lstrip("/")
+                        result["image_proxy_urls"].append(f"https://phixiv.net/i/{path}")
+
+        return result
     except Exception:
         return None
 
@@ -895,7 +929,7 @@ def _match_domain(url: str) -> Optional[tuple[dict, str]]:
 # ══════════════════════════════════════════════
 
 class FixReplyView(disnake.ui.View):
-    """修復回覆的互動元件：[原始連結]"""
+    """修復回覆的互動元件：[原始連結]、Pixiv 翻頁。"""
 
     def __init__(
         self,
@@ -904,12 +938,19 @@ class FixReplyView(disnake.ui.View):
         cog: "EmbedFixerCog",
         guild_id: int,
         show_original_link: bool = True,
+        pixiv_url: Optional[str] = None,
+        pixiv_page_count: int = 1,
+        is_spoilered: bool = False,
     ):
         super().__init__(timeout=300)
         self.author_id = author_id
         self.cog = cog
         self.guild_id = guild_id
         self.message: Optional[disnake.Message] = None
+        self.pixiv_url = pixiv_url
+        self.pixiv_page_count = pixiv_page_count
+        self.pixiv_page = 1
+        self.is_spoilered = is_spoilered
 
         # 原始連結按鈕（Link 型不能放 callback）
         if show_original_link:
@@ -919,6 +960,69 @@ class FixReplyView(disnake.ui.View):
                 style=disnake.ButtonStyle.link,
                 row=0,
             ))
+
+        if pixiv_url and pixiv_page_count > 1:
+            self.previous_button = disnake.ui.Button(
+                emoji="◀️",
+                style=disnake.ButtonStyle.secondary,
+                disabled=True,
+                row=0,
+            )
+            self.page_button = disnake.ui.Button(
+                label=f"1 / {pixiv_page_count}",
+                style=disnake.ButtonStyle.secondary,
+                disabled=True,
+                row=0,
+            )
+            self.next_button = disnake.ui.Button(
+                emoji="▶️",
+                style=disnake.ButtonStyle.secondary,
+                row=0,
+            )
+            self.previous_button.callback = self._previous_pixiv_page
+            self.next_button.callback = self._next_pixiv_page
+            self.add_item(self.previous_button)
+            self.add_item(self.page_button)
+            self.add_item(self.next_button)
+
+    async def _previous_pixiv_page(self, interaction: disnake.MessageInteraction):
+        await self._change_pixiv_page(interaction, -1)
+
+    async def _next_pixiv_page(self, interaction: disnake.MessageInteraction):
+        await self._change_pixiv_page(interaction, 1)
+
+    async def _change_pixiv_page(
+        self,
+        interaction: disnake.MessageInteraction,
+        delta: int,
+    ) -> None:
+        if not self.pixiv_url:
+            return
+
+        old_page = self.pixiv_page
+        self.pixiv_page = max(1, min(self.pixiv_page_count, old_page + delta))
+        if self.pixiv_page == old_page:
+            await interaction.response.defer()
+            return
+
+        self.previous_button.disabled = self.pixiv_page == 1
+        self.next_button.disabled = self.pixiv_page == self.pixiv_page_count
+        self.page_button.label = f"{self.pixiv_page} / {self.pixiv_page_count}"
+
+        old_url = self.pixiv_url if old_page == 1 else f"{self.pixiv_url}/{old_page}"
+        new_url = self.pixiv_url if self.pixiv_page == 1 else f"{self.pixiv_url}/{self.pixiv_page}"
+        old_masked = f"||[連結]({old_url})||" if self.is_spoilered else f"[連結]({old_url})"
+        bare_url = f"||{new_url}||" if self.is_spoilered else new_url
+        content = interaction.message.content.replace(old_masked, bare_url)
+
+        await interaction.response.edit_message(content=content, view=self)
+
+        # 裸網址觸發 Discord 產生新頁預覽後，再把網址收成簡短連結。
+        masked = f"||[連結]({new_url})||" if self.is_spoilered else f"[連結]({new_url})"
+        await interaction.edit_original_response(
+            content=content.replace(bare_url, masked),
+            view=self,
+        )
 
     async def on_timeout(self):
         """超時後停用互動按鈕（保留連結按鈕）。"""
@@ -1123,9 +1227,10 @@ class EmbedFixerCog(Cog):
                 and message.channel.is_nsfw()
             )
             platform_info: Optional[dict] = None
-            if not force and domain["id"] in ("twitter", "pixiv"):
+            if domain["id"] in ("twitter", "pixiv"):
                 needs_info = (
-                    (nsfw_filter and not is_nsfw_ch)  # 非 NSFW 頻道需要 NSFW 過濾
+                    domain["id"] == "pixiv"  # Pixiv 翻頁需要作品頁數
+                    or (not force and nsfw_filter and not is_nsfw_ch)
                     or message.channel.id in extract_channels  # 媒體擷取
                 )
                 if needs_info:
@@ -1142,14 +1247,6 @@ class EmbedFixerCog(Cog):
                     tags = platform_info.get("tags", [])
                     if "#R-18" in tags:
                         continue
-
-            view = FixReplyView(
-                author_id=message.author.id,
-                original_url=url,
-                cog=self,
-                guild_id=message.guild.id,
-                show_original_link=show_original_link,
-            )
 
             # ── 準備修復內容 ─────────────────────────
             fixed_content: Optional[str] = None
@@ -1199,6 +1296,22 @@ class EmbedFixerCog(Cog):
                 if domain["id"] == "twitter" and method_name == "FxEmbed" and translate_lang:
                     fixed = fixed.rstrip("/") + f"/{translate_lang}"
                 fixed_content = f"||{fixed}||" if is_spoilered else fixed
+
+            pixiv_page_count = (
+                int(platform_info.get("page_count") or 1)
+                if domain["id"] == "pixiv" and platform_info
+                else 1
+            )
+            view = FixReplyView(
+                author_id=message.author.id,
+                original_url=url,
+                cog=self,
+                guild_id=message.guild.id,
+                show_original_link=show_original_link,
+                pixiv_url=fixed.rstrip("/") if domain["id"] == "pixiv" and fixed else None,
+                pixiv_page_count=pixiv_page_count,
+                is_spoilered=is_spoilered,
+            )
 
             # ── Webhook 模式：刪原訊息 + 以原作者身份重發 ──
             if mode == "webhook" and not force and isinstance(

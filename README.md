@@ -12,7 +12,7 @@
 - **兩種模式可切換**：
   - **Ermiana 模式**（預設）：回覆修復連結，並隱藏原始訊息的嵌入預覽
   - **Webhook 模式**：刪除原訊息，以原作者身份透過 Webhook 重發修復後的訊息
-- **互動按鈕**：回覆訊息附有「原始連結」按鈕（預設隱藏，可透過 `/embed_fixer setting` 開啟）
+- **互動按鈕**：回覆訊息附有「原始連結」按鈕；Pixiv 多圖作品可直接翻頁
 - **右鍵指令**：對任意訊息右鍵 → 「🔧 修復嵌入」手動觸發
 - **NSFW 過濾**：Twitter/X 和 Pixiv 的 NSFW 貼文/作品在非 NSFW 頻道不會被修復（可透過 `/embed_fixer setting` 關閉）
 - **媒體擷取**：指定頻道中的 Twitter/Pixiv 連結自動下載並發送完整圖集
@@ -32,7 +32,7 @@
 | 平台 | 修復服務 | 說明 |
 |------|---------|------|
 | 🐦 Twitter / X | FxEmbed、BetterTwitFix | 預設 FxEmbed（fxtwitter.com） |
-| 🎨 Pixiv | Phixiv | |
+| 🎨 Pixiv | Phixiv | 多圖作品支援上一頁／下一頁 |
 | 🎵 TikTok | fxTikTok | |
 | 🤖 Reddit | FixReddit、vxReddit | 預設 FixReddit |
 | 📸 Instagram | InstaFix、KKInstagram | 預設 InstaFix |
