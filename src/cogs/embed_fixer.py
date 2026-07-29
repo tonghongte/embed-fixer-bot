@@ -485,8 +485,13 @@ async def _fetch_twitter_post(url: str, session: aiohttp.ClientSession) -> Optio
         return None
 
 
-async def _fetch_pixiv_artwork(url: str, session: aiohttp.ClientSession) -> Optional[dict]:
-    """呼叫 Pixiv API 取得作品標籤、頁數與 Phixiv 圖片代理網址。"""
+async def _fetch_pixiv_artwork(
+    url: str,
+    session: aiohttp.ClientSession,
+    *,
+    with_images: bool = False,
+) -> Optional[dict]:
+    """呼叫 Pixiv API 取得標籤與頁數；with_images 時再抓圖片代理網址。"""
     m = re.search(r"pixiv\.net(?:/[a-zA-Z]+)?/artworks/(\d+)", url)
     if not m:
         return None
@@ -519,18 +524,20 @@ async def _fetch_pixiv_artwork(url: str, session: aiohttp.ClientSession) -> Opti
             "image_proxy_urls": [],
         }
 
-        async with session.get(
-            f"https://www.pixiv.net/ajax/illust/{artwork_id}/pages",
-            headers=headers,
-            timeout=aiohttp.ClientTimeout(total=8),
-        ) as resp:
-            if resp.status == 200:
-                pages = await resp.json(content_type=None)
-                for page in pages.get("body") or []:
-                    image_url = page.get("urls", {}).get("original")
-                    if image_url:
-                        path = urlparse(image_url).path.lstrip("/")
-                        result["image_proxy_urls"].append(f"https://phixiv.net/i/{path}")
+        # ponytail: /pages only when media extract needs URLs
+        if with_images:
+            async with session.get(
+                f"https://www.pixiv.net/ajax/illust/{artwork_id}/pages",
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=8),
+            ) as resp:
+                if resp.status == 200:
+                    pages = await resp.json(content_type=None)
+                    for page in pages.get("body") or []:
+                        image_url = page.get("urls", {}).get("original")
+                        if image_url:
+                            path = urlparse(image_url).path.lstrip("/")
+                            result["image_proxy_urls"].append(f"https://phixiv.net/i/{path}")
 
         return result
     except Exception:
@@ -703,6 +710,7 @@ DOMAINS: list[dict] = [
         "emoji": "🧵",
         "patterns": [
             r"https?://(www\.)?threads\.(net|com)/@[\w.]+(/post/\w+)?",
+            r"https?://(www\.)?threads\.(net|com)/share/[\w-]+",
         ],
         "fix_methods": {
             "FixThreads": [
@@ -962,67 +970,43 @@ class FixReplyView(disnake.ui.View):
             ))
 
         if pixiv_url and pixiv_page_count > 1:
-            self.previous_button = disnake.ui.Button(
-                emoji="◀️",
-                style=disnake.ButtonStyle.secondary,
-                disabled=True,
-                row=0,
+            prev_btn = disnake.ui.Button(
+                label="◀️", style=disnake.ButtonStyle.secondary, disabled=True, custom_id="pixiv_prev", row=0,
             )
-            self.page_button = disnake.ui.Button(
-                label=f"1 / {pixiv_page_count}",
-                style=disnake.ButtonStyle.secondary,
-                disabled=True,
-                row=0,
+            next_btn = disnake.ui.Button(
+                label=f"▶️ 1/{pixiv_page_count}", style=disnake.ButtonStyle.secondary, custom_id="pixiv_next", row=0,
             )
-            self.next_button = disnake.ui.Button(
-                emoji="▶️",
-                style=disnake.ButtonStyle.secondary,
-                row=0,
-            )
-            self.previous_button.callback = self._previous_pixiv_page
-            self.next_button.callback = self._next_pixiv_page
-            self.add_item(self.previous_button)
-            self.add_item(self.page_button)
-            self.add_item(self.next_button)
+            prev_btn.callback = next_btn.callback = self._pixiv_page
+            self.add_item(prev_btn)
+            self.add_item(next_btn)
 
-    async def _previous_pixiv_page(self, interaction: disnake.MessageInteraction):
-        await self._change_pixiv_page(interaction, -1)
-
-    async def _next_pixiv_page(self, interaction: disnake.MessageInteraction):
-        await self._change_pixiv_page(interaction, 1)
-
-    async def _change_pixiv_page(
-        self,
-        interaction: disnake.MessageInteraction,
-        delta: int,
-    ) -> None:
+    async def _pixiv_page(self, interaction: disnake.MessageInteraction) -> None:
         if not self.pixiv_url:
             return
-
-        old_page = self.pixiv_page
-        self.pixiv_page = max(1, min(self.pixiv_page_count, old_page + delta))
-        if self.pixiv_page == old_page:
+        delta = -1 if interaction.data["custom_id"] == "pixiv_prev" else 1
+        old = self.pixiv_page
+        self.pixiv_page = max(1, min(self.pixiv_page_count, old + delta))
+        if self.pixiv_page == old:
             await interaction.response.defer()
             return
 
-        self.previous_button.disabled = self.pixiv_page == 1
-        self.next_button.disabled = self.pixiv_page == self.pixiv_page_count
-        self.page_button.label = f"{self.pixiv_page} / {self.pixiv_page_count}"
+        for child in self.children:
+            if getattr(child, "custom_id", None) == "pixiv_prev":
+                child.disabled = self.pixiv_page == 1
+            elif getattr(child, "custom_id", None) == "pixiv_next":
+                child.disabled = self.pixiv_page == self.pixiv_page_count
+                child.label = f"▶️ {self.pixiv_page}/{self.pixiv_page_count}"
 
-        old_url = self.pixiv_url if old_page == 1 else f"{self.pixiv_url}/{old_page}"
-        new_url = self.pixiv_url if self.pixiv_page == 1 else f"{self.pixiv_url}/{self.pixiv_page}"
-        old_masked = f"||[連結]({old_url})||" if self.is_spoilered else f"[連結]({old_url})"
-        bare_url = f"||{new_url}||" if self.is_spoilered else new_url
-        content = interaction.message.content.replace(old_masked, bare_url)
+        def _u(p: int) -> str:
+            return self.pixiv_url if p == 1 else f"{self.pixiv_url}/{p}"
 
+        old_masked = f"||[連結]({_u(old)})||" if self.is_spoilered else f"[連結]({_u(old)})"
+        bare = f"||{_u(self.pixiv_page)}||" if self.is_spoilered else _u(self.pixiv_page)
+        content = interaction.message.content.replace(old_masked, bare)
         await interaction.response.edit_message(content=content, view=self)
-
-        # 裸網址觸發 Discord 產生新頁預覽後，再把網址收成簡短連結。
-        masked = f"||[連結]({new_url})||" if self.is_spoilered else f"[連結]({new_url})"
-        await interaction.edit_original_response(
-            content=content.replace(bare_url, masked),
-            view=self,
-        )
+        # Discord needs bare URL once to refresh embed, then mask again
+        masked = f"||[連結]({_u(self.pixiv_page)})||" if self.is_spoilered else f"[連結]({_u(self.pixiv_page)})"
+        await interaction.edit_original_response(content=content.replace(bare, masked), view=self)
 
     async def on_timeout(self):
         """超時後停用互動按鈕（保留連結按鈕）。"""
@@ -1227,17 +1211,20 @@ class EmbedFixerCog(Cog):
                 and message.channel.is_nsfw()
             )
             platform_info: Optional[dict] = None
+            extract_here = message.channel.id in extract_channels
             if domain["id"] in ("twitter", "pixiv"):
                 needs_info = (
-                    domain["id"] == "pixiv"  # Pixiv 翻頁需要作品頁數
+                    domain["id"] == "pixiv"  # page_count for flip buttons
                     or (not force and nsfw_filter and not is_nsfw_ch)
-                    or message.channel.id in extract_channels  # 媒體擷取
+                    or extract_here
                 )
                 if needs_info:
                     if domain["id"] == "twitter":
                         platform_info = await _fetch_twitter_post(url, self._get_session())
                     else:
-                        platform_info = await _fetch_pixiv_artwork(url, self._get_session())
+                        platform_info = await _fetch_pixiv_artwork(
+                            url, self._get_session(), with_images=extract_here,
+                        )
 
             # ── NSFW 過濾 ──────────────────────────────
             if not force and nsfw_filter and not is_nsfw_ch and platform_info is not None:
