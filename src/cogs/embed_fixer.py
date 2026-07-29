@@ -19,6 +19,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -1257,11 +1258,8 @@ class EmbedFixerCog(Cog):
             if domain["id"] in disabled and not force:
                 continue
 
+            # ponytail: share URL just gets domain-swapped; fixthreads handles /share/ itself
             fix_url = match_url
-            if domain["id"] == "threads" and "/share/" in fix_url.lower():
-                resolved = await _resolve_threads_share_url(fix_url, self._get_session())
-                if resolved:
-                    fix_url = resolved
 
             # ── 取得平台資訊（Twitter / Pixiv）──────────
             is_nsfw_ch = (
@@ -1395,7 +1393,8 @@ class EmbedFixerCog(Cog):
                                 avatar_url=str(message.author.display_avatar.url),
                                 wait=True,
                             )
-                            # edit 成 masked link，embed 已快取故保留
+                            # ponytail: wait for Discord to fetch OG meta before masking URL
+                            await asyncio.sleep(2)
                             masked = f"||[連結]({fixed})||" if is_spoilered else f"[連結]({fixed})"
                             wh_masked = wh_content.replace(fixed, masked)
                             await sent.edit(content=wh_masked)
@@ -1425,7 +1424,8 @@ class EmbedFixerCog(Cog):
                         view=view,
                         allowed_mentions=disnake.AllowedMentions(replied_user=False),
                     )
-                    # 先送裸 URL 讓 Discord 快取 embed，再 edit 成 masked link 隱藏 URL
+                    # ponytail: wait for Discord to fetch OG meta before masking URL
+                    await asyncio.sleep(2)
                     masked = f"||[連結]({fixed})||" if is_spoilered else f"[連結]({fixed})"
                     await reply.edit(content=masked)
                 view.message = reply
