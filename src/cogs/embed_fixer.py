@@ -943,25 +943,33 @@ async def _resolve_threads_share_url(
             timeout=aiohttp.ClientTimeout(total=10),
         ) as resp:
             loc = resp.headers.get("Location", "")
-            pm = re.search(r"https?://[^/]+/@[\w.]+/post/[\w-]+", loc)
-            if pm:
-                return _strip_query(pm.group(0))
-            pm = re.search(r"/@[\w.]+/post/[\w-]+", loc)
-            if pm:
-                host = urlparse(url).netloc.replace("threads.net", "threads.com")
-                return _strip_query(f"https://{host}{pm.group(0)}")
+            resolved = _extract_threads_post_url(loc, url)
+            if resolved:
+                return resolved
         async with session.get(
             f"https://www.threads.com/share/{share_id}/",
             allow_redirects=True,
             headers=headers,
             timeout=aiohttp.ClientTimeout(total=10),
         ) as resp:
-            pm = re.search(r"https?://[^/]+/@[\w.]+/post/[\w-]+", str(resp.url))
-            if pm:
-                return _strip_query(pm.group(0))
+            resolved = _extract_threads_post_url(str(resp.url), url)
+            if resolved:
+                return resolved
     except Exception:
         return None
     return None
+
+
+def _extract_threads_post_url(candidate: str, original_url: str) -> Optional[str]:
+    """從 redirect URL 擷取 threads.com/user/post/id（去掉 @）。"""
+    pm = re.search(r"/@([\w.]+)/post/([\w-]+)", candidate)
+    if not pm:
+        pm = re.search(r"/([\w.]+)/post/([\w-]+)", candidate)
+    if not pm:
+        return None
+    # ponytail: fixthreads route is /:username/post/:post (no @)
+    host = urlparse(original_url).netloc.replace("threads.net", "threads.com")
+    return f"https://{host}/{pm.group(1)}/post/{pm.group(2)}"
 
 
 def _match_domain(url: str) -> Optional[tuple[dict, str]]:
