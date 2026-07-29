@@ -920,6 +920,50 @@ def _apply_fix(url: str, rules: list[dict]) -> Optional[str]:
     return None
 
 
+_THREADS_SHARE_RE = re.compile(
+    r"^https?://(www\.)?threads\.(net|com)/share/([\w-]+)/?$",
+    re.IGNORECASE,
+)
+
+
+async def _resolve_threads_share_url(
+    url: str, session: aiohttp.ClientSession
+) -> Optional[str]:
+    """share 連結 302 到 /@user/post/:id（Chrome UA 常拿不到 Location）。"""
+    m = _THREADS_SHARE_RE.match(_strip_query(url))
+    if not m:
+        return None
+    share_id = m.group(3)
+    headers = {"User-Agent": "Mozilla/5.0"}
+    try:
+        async with session.get(
+            f"https://www.threads.com/share/{share_id}/",
+            allow_redirects=False,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=10),
+        ) as resp:
+            loc = resp.headers.get("Location", "")
+            pm = re.search(r"https?://[^/]+/@[\w.]+/post/[\w-]+", loc)
+            if pm:
+                return _strip_query(pm.group(0))
+            pm = re.search(r"/@[\w.]+/post/[\w-]+", loc)
+            if pm:
+                host = urlparse(url).netloc.replace("threads.net", "threads.com")
+                return _strip_query(f"https://{host}{pm.group(0)}")
+        async with session.get(
+            f"https://www.threads.com/share/{share_id}/",
+            allow_redirects=True,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=10),
+        ) as resp:
+            pm = re.search(r"https?://[^/]+/@[\w.]+/post/[\w-]+", str(resp.url))
+            if pm:
+                return _strip_query(pm.group(0))
+    except Exception:
+        return None
+    return None
+
+
 def _match_domain(url: str) -> Optional[tuple[dict, str]]:
     """比對 URL 並回傳 (domain_config, match_url)；無匹配則回傳 None。"""
     clean = _strip_query(url)
@@ -1205,6 +1249,12 @@ class EmbedFixerCog(Cog):
             if domain["id"] in disabled and not force:
                 continue
 
+            fix_url = match_url
+            if domain["id"] == "threads" and "/share/" in fix_url.lower():
+                resolved = await _resolve_threads_share_url(fix_url, self._get_session())
+                if resolved:
+                    fix_url = resolved
+
             # ── 取得平台資訊（Twitter / Pixiv）──────────
             is_nsfw_ch = (
                 isinstance(message.channel, disnake.TextChannel)
@@ -1251,7 +1301,7 @@ class EmbedFixerCog(Cog):
                 method_name = custom_methods.get(domain["id"], domain["default_method"])
                 if method_name not in domain["fix_methods"]:
                     method_name = domain["default_method"]
-                fixed = _apply_fix(match_url, domain["fix_methods"][method_name])
+                fixed = _apply_fix(fix_url, domain["fix_methods"][method_name])
                 if not fixed:
                     continue
                 # fallback：probe 失敗時改用另一個方法
@@ -1276,7 +1326,7 @@ class EmbedFixerCog(Cog):
                     except Exception:
                         pass
                     if not probe_ok:
-                        fallback_fixed = _apply_fix(match_url, domain["fix_methods"][fallback_method])
+                        fallback_fixed = _apply_fix(fix_url, domain["fix_methods"][fallback_method])
                         if fallback_fixed:
                             fixed = fallback_fixed
                 # 翻譯：Twitter + FxEmbed → 在 URL 後附加語言代碼
