@@ -715,8 +715,8 @@ DOMAINS: list[dict] = [
         ],
         "fix_methods": {
             "FixThreads": [
-                {"old": "threads.net", "new": "drhong.ddns.net:9813", "scheme": "http"},
-                {"old": "threads.com", "new": "drhong.ddns.net:9813", "scheme": "http"},
+                {"old": "threads.net", "new": "fixthreads.seria.moe"},
+                {"old": "threads.com", "new": "fixthreads.seria.moe"},
             ],
             "vxThreads": [
                 {"old": "threads.net", "new": "vxthreads.net"},
@@ -919,58 +919,6 @@ def _apply_fix(url: str, rules: list[dict]) -> Optional[str]:
         if fixed != url:
             return fixed
     return None
-
-
-_THREADS_SHARE_RE = re.compile(
-    r"^https?://(www\.)?threads\.(net|com)/share/([\w-]+)/?$",
-    re.IGNORECASE,
-)
-
-
-async def _resolve_threads_share_url(
-    url: str, session: aiohttp.ClientSession
-) -> Optional[str]:
-    """share 連結 302 到 /@user/post/:id（Chrome UA 常拿不到 Location）。"""
-    m = _THREADS_SHARE_RE.match(_strip_query(url))
-    if not m:
-        return None
-    share_id = m.group(3)
-    headers = {"User-Agent": "Mozilla/5.0"}
-    try:
-        async with session.get(
-            f"https://www.threads.com/share/{share_id}/",
-            allow_redirects=False,
-            headers=headers,
-            timeout=aiohttp.ClientTimeout(total=10),
-        ) as resp:
-            loc = resp.headers.get("Location", "")
-            resolved = _extract_threads_post_url(loc, url)
-            if resolved:
-                return resolved
-        async with session.get(
-            f"https://www.threads.com/share/{share_id}/",
-            allow_redirects=True,
-            headers=headers,
-            timeout=aiohttp.ClientTimeout(total=10),
-        ) as resp:
-            resolved = _extract_threads_post_url(str(resp.url), url)
-            if resolved:
-                return resolved
-    except Exception:
-        return None
-    return None
-
-
-def _extract_threads_post_url(candidate: str, original_url: str) -> Optional[str]:
-    """從 redirect URL 擷取 threads.com/user/post/id（去掉 @）。"""
-    pm = re.search(r"/@([\w.]+)/post/([\w-]+)", candidate)
-    if not pm:
-        pm = re.search(r"/([\w.]+)/post/([\w-]+)", candidate)
-    if not pm:
-        return None
-    # ponytail: fixthreads route is /:username/post/:post (no @)
-    host = urlparse(original_url).netloc.replace("threads.net", "threads.com")
-    return f"https://{host}/{pm.group(1)}/post/{pm.group(2)}"
 
 
 def _match_domain(url: str) -> Optional[tuple[dict, str]]:
@@ -1257,10 +1205,6 @@ class EmbedFixerCog(Cog):
             domain, match_url = result
             if domain["id"] in disabled and not force:
                 continue
-
-            # ponytail: share URL just gets domain-swapped; fixthreads handles /share/ itself
-            fix_url = match_url
-
             # ── 取得平台資訊（Twitter / Pixiv）──────────
             is_nsfw_ch = (
                 isinstance(message.channel, disnake.TextChannel)
@@ -1307,7 +1251,7 @@ class EmbedFixerCog(Cog):
                 method_name = custom_methods.get(domain["id"], domain["default_method"])
                 if method_name not in domain["fix_methods"]:
                     method_name = domain["default_method"]
-                fixed = _apply_fix(fix_url, domain["fix_methods"][method_name])
+                fixed = _apply_fix(match_url, domain["fix_methods"][method_name])
                 if not fixed:
                     continue
                 # fallback：probe 失敗時改用另一個方法
@@ -1332,7 +1276,7 @@ class EmbedFixerCog(Cog):
                     except Exception:
                         pass
                     if not probe_ok:
-                        fallback_fixed = _apply_fix(fix_url, domain["fix_methods"][fallback_method])
+                        fallback_fixed = _apply_fix(match_url, domain["fix_methods"][fallback_method])
                         if fallback_fixed:
                             fixed = fallback_fixed
                 # 翻譯：Twitter + FxEmbed → 在 URL 後附加語言代碼
