@@ -41,7 +41,7 @@
 | 🧵 Threads | FixThreads、vxThreads | 預設 FixThreads（`fixthreads.seria.moe`）；支援 share 連結 |
 | 📋 PTT | fxptt | 支援 ptt.cc 及 pttweb.cc |
 | 🐾 FurAffinity | xfuraffinity、fxraffinity | 預設 xfuraffinity |
-| 👥 Facebook | facebed（自架）、facebed.com | 使用 [facebed](https://github.com/tonghongte/facebed)；預設自架實例；支援含外部連結卡片的貼文圖片擷取 |
+| 👥 Facebook | facebed.com、facebed（自架） | 預設 [facebed.com](https://github.com/seriaati/facebed) 原版；自架實例（[fork](https://github.com/tonghongte/facebed)）可用 `/embed_fixer method` 切換 |
 | 📝 Tumblr | fxtumblr | |
 | 🖼️ DeviantArt | fxdeviantart | |
 | 🛠️ Steam Workshop | FxSteam | `steamcommunity.com/sharedfiles/filedetails/?id=…` → `fixsteamcommunity.com/post/…` |

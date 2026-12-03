@@ -776,7 +776,7 @@ DOMAINS: list[dict] = [
                 {"old": "facebook.com", "new": "facebed.com"},
             ],
         },
-        "default_method": "facebed",
+        "default_method": "facebed.com",
     },
     {
         "id": "steam_workshop",
