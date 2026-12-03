@@ -31,26 +31,26 @@
 
 | 平台 | 修復服務 | 說明 |
 |------|---------|------|
-| 🐦 Twitter / X | FxEmbed、BetterTwitFix | 預設 FxEmbed（fxtwitter.com） |
-| 🎨 Pixiv | Phixiv | 多圖作品支援上一頁／下一頁 |
-| 🎵 TikTok | fxTikTok | |
-| 🤖 Reddit | FixReddit、vxReddit | 預設 FixReddit |
-| 📸 Instagram | InstaFix、KKInstagram | 預設 InstaFix |
-| 🦋 Bluesky | VixBluesky、FxEmbed | 預設 VixBluesky |
-| 📺 Bilibili | fxbilibili、BiliFix | 預設 fxbilibili；失敗自動 fallback 至 BiliFix |
-| 🧵 Threads | FixThreads、vxThreads | 預設 FixThreads（`fixthreads.seria.moe`）；支援 share 連結 |
-| 📋 PTT | fxptt | 支援 ptt.cc 及 pttweb.cc |
-| 🐾 FurAffinity | xfuraffinity、fxraffinity | 預設 xfuraffinity |
-| 👥 Facebook | facebed.com、facebed（自架） | 預設 [facebed.com](https://github.com/seriaati/facebed) 原版；自架實例（[fork](https://github.com/tonghongte/facebed)）可用 `/embed_fixer method` 切換 |
-| 📝 Tumblr | fxtumblr | |
-| 🖼️ DeviantArt | fxdeviantart | |
-| 🛠️ Steam Workshop | FxSteam | `steamcommunity.com/sharedfiles/filedetails/?id=…` → `fixsteamcommunity.com/post/…` |
-| 🐉 巴哈姆特電玩資訊站 | 內建爬蟲 | 場外休憩區；設定 `BAHA_UID`/`BAHA_PASSWD` 可讀取需登入的貼文 |
-| 📖 E-Hentai / ExHentai | E-Hentai API | 顯示畫廊標題、分類、評分、標籤 |
-| 🌿 Misskey | Misskey API | 僅 `misskey.io` |
-| 🛒 PChome 24h | PChome API | 顯示商品名稱、價格、圖片 |
-| 💬 Plurk | 內建爬蟲 | |
-| 📺 Bilibili 動態 | Bilibili API | `/opus/` 動態貼文 |
+| <img src="https://www.google.com/s2/favicons?domain=x.com&sz=64" width="16" height="16"> Twitter / X | FxEmbed、BetterTwitFix | 預設 FxEmbed（fxtwitter.com） |
+| <img src="https://www.google.com/s2/favicons?domain=pixiv.net&sz=64" width="16" height="16"> Pixiv | Phixiv | 多圖作品支援上一頁／下一頁 |
+| <img src="https://www.google.com/s2/favicons?domain=tiktok.com&sz=64" width="16" height="16"> TikTok | fxTikTok | |
+| <img src="https://www.google.com/s2/favicons?domain=reddit.com&sz=64" width="16" height="16"> Reddit | FixReddit、vxReddit | 預設 FixReddit |
+| <img src="https://www.google.com/s2/favicons?domain=instagram.com&sz=64" width="16" height="16"> Instagram | InstaFix、KKInstagram | 預設 InstaFix |
+| <img src="https://www.google.com/s2/favicons?domain=bsky.app&sz=64" width="16" height="16"> Bluesky | VixBluesky、FxEmbed | 預設 VixBluesky |
+| <img src="https://www.google.com/s2/favicons?domain=bilibili.com&sz=64" width="16" height="16"> Bilibili | fxbilibili、BiliFix | 預設 fxbilibili；失敗自動 fallback 至 BiliFix |
+| <img src="https://www.google.com/s2/favicons?domain=threads.com&sz=64" width="16" height="16"> Threads | FixThreads、vxThreads | 預設 FixThreads（`fixthreads.seria.moe`）；支援 share 連結 |
+| <img src="https://www.google.com/s2/favicons?domain=ptt.cc&sz=64" width="16" height="16"> PTT | fxptt | 支援 ptt.cc 及 pttweb.cc |
+| <img src="https://www.google.com/s2/favicons?domain=furaffinity.net&sz=64" width="16" height="16"> FurAffinity | xfuraffinity、fxraffinity | 預設 xfuraffinity |
+| <img src="https://www.google.com/s2/favicons?domain=facebook.com&sz=64" width="16" height="16"> Facebook | facebed.com、facebed（自架） | 預設 [facebed.com](https://github.com/seriaati/facebed) 原版；自架實例（[fork](https://github.com/tonghongte/facebed)）可用 `/embed_fixer method` 切換 |
+| <img src="https://www.google.com/s2/favicons?domain=tumblr.com&sz=64" width="16" height="16"> Tumblr | fxtumblr | |
+| <img src="https://www.google.com/s2/favicons?domain=deviantart.com&sz=64" width="16" height="16"> DeviantArt | fxdeviantart | |
+| <img src="https://www.google.com/s2/favicons?domain=steamcommunity.com&sz=64" width="16" height="16"> Steam Workshop | FxSteam | `steamcommunity.com/sharedfiles/filedetails/?id=…` → `fixsteamcommunity.com/post/…` |
+| <img src="https://www.google.com/s2/favicons?domain=gamer.com.tw&sz=64" width="16" height="16"> 巴哈姆特電玩資訊站 | 內建爬蟲 | 場外休憩區；設定 `BAHA_UID`/`BAHA_PASSWD` 可讀取需登入的貼文 |
+| <img src="https://www.google.com/s2/favicons?domain=e-hentai.org&sz=64" width="16" height="16"> E-Hentai / ExHentai | E-Hentai API | 顯示畫廊標題、分類、評分、標籤 |
+| <img src="https://www.google.com/s2/favicons?domain=misskey.io&sz=64" width="16" height="16"> Misskey | Misskey API | 僅 `misskey.io` |
+| <img src="https://www.google.com/s2/favicons?domain=24h.pchome.com.tw&sz=64" width="16" height="16"> PChome 24h | PChome API | 顯示商品名稱、價格、圖片 |
+| <img src="https://www.google.com/s2/favicons?domain=plurk.com&sz=64" width="16" height="16"> Plurk | 內建爬蟲 | |
+| <img src="https://www.google.com/s2/favicons?domain=bilibili.com&sz=64" width="16" height="16"> Bilibili 動態 | Bilibili API | `/opus/` 動態貼文 |
 
 ---
 
