@@ -44,6 +44,7 @@
 | 👥 Facebook | facebed（自架）、facebed.com | 使用 [facebed](https://github.com/tonghongte/facebed)；預設自架實例；支援含外部連結卡片的貼文圖片擷取 |
 | 📝 Tumblr | fxtumblr | |
 | 🖼️ DeviantArt | fxdeviantart | |
+| 🛠️ Steam Workshop | FxSteam | `steamcommunity.com/sharedfiles/filedetails/?id=…` → `fixsteamcommunity.com/post/…` |
 | 🐉 巴哈姆特電玩資訊站 | 內建爬蟲 | 場外休憩區；設定 `BAHA_UID`/`BAHA_PASSWD` 可讀取需登入的貼文 |
 | 📖 E-Hentai / ExHentai | E-Hentai API | 顯示畫廊標題、分類、評分、標籤 |
 | 🌿 Misskey | Misskey API | 僅 `misskey.io` |

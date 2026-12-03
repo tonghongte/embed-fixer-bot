@@ -12,7 +12,7 @@
 支援平台：
   Twitter/X · Pixiv · TikTok · Reddit · Instagram · Bluesky
   Bilibili · Threads · PTT · FurAffinity
-  Facebook · Tumblr · DeviantArt
+  Facebook · Tumblr · DeviantArt · Steam Workshop
   巴哈姆特 · E-Hentai/ExHentai · Misskey
   PChome 24h · Plurk · Bilibili 動態
 """
@@ -779,6 +779,24 @@ DOMAINS: list[dict] = [
         "default_method": "facebed",
     },
     {
+        "id": "steam_workshop",
+        "name": "Steam Workshop",
+        "emoji": "🛠️",
+        "patterns": [
+            r"https?://steamcommunity\.com/(sharedfiles|workshop)/filedetails/?\?(.*&)?id=\d+",
+        ],
+        "preserve_query": True,
+        "fix_methods": {
+            "FxSteam": [
+                {
+                    "regex": r"https?://steamcommunity\.com/(?:sharedfiles|workshop)/filedetails/?\?(?:.*&)?id=(\d+).*",
+                    "new": r"https://fixsteamcommunity.com/post/\1",
+                },
+            ],
+        },
+        "default_method": "FxSteam",
+    },
+    {
         "id": "tumblr",
         "name": "Tumblr",
         "emoji": "📝",
@@ -915,6 +933,11 @@ def _replace_domain(url: str, old: str, new: str, scheme: str = None) -> str:
 def _apply_fix(url: str, rules: list[dict]) -> Optional[str]:
     """依序套用規則，回傳首個成功修復的 URL；無匹配則回傳 None。"""
     for rule in rules:
+        if "regex" in rule:  # 路徑需改寫的平台（如 Steam Workshop）
+            fixed = re.sub(rule["regex"], rule["new"], url, count=1, flags=re.IGNORECASE)
+            if fixed != url:
+                return fixed
+            continue
         fixed = _replace_domain(url, rule["old"], rule["new"], rule.get("scheme"))
         if fixed != url:
             return fixed
