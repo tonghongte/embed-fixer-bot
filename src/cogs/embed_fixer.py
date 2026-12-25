@@ -403,6 +403,61 @@ async def _build_plurk_embed(url: str, session: aiohttp.ClientSession) -> Option
         return None
 
 
+def _steam_summary(bbcode: str, limit: int = 150) -> str:
+    """將 Steam BBCode 描述轉為單段純文字摘要。"""
+    # 圖片、影片與劇透：連同內容一併移除
+    text = re.sub(r"\[(img|previewyoutube|spoiler)\b[^\]]*\].*?\[/\1\]", " ", bbcode, flags=re.I | re.S)
+    # 其餘標籤只移除標籤本身；僅比對已知標籤，保留 [DST] 之類的一般文字
+    text = re.sub(
+        r"\[/?(?:b|i|u|h[1-6]|hr|url|list|olist|\*|strike|noparse|code|quote|table|tr|th|td"
+        r"|img|previewyoutube|spoiler)(?:=[^\]]*)?\]",
+        " ", text, flags=re.I,
+    )
+    text = re.sub(r"https?://\S+", " ", text)  # 避免網址被截斷成無效連結
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[:limit].rstrip() + "…"
+    return disnake.utils.escape_markdown(text)
+
+
+async def _build_steam_workshop_embed(url: str, session: aiohttp.ClientSession) -> Optional[disnake.Embed]:
+    """呼叫 Steam 官方 API（免金鑰）取得工作坊項目，建立精簡 Embed。"""
+    m = re.search(r"[?&]id=(\d+)", url)
+    if not m:
+        return None
+    item_id = m.group(1)
+    try:
+        async with session.post(
+            "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/",
+            data={"itemcount": "1", "publishedfileids[0]": item_id},
+            timeout=aiohttp.ClientTimeout(total=5),
+        ) as resp:
+            data = await resp.json(content_type=None)
+
+        item = data["response"]["publishedfiledetails"][0]
+        # 不存在、私人或已移除；無標題者為截圖，保留 Steam 原生的大圖嵌入
+        if item.get("result") != 1 or not item.get("title"):
+            return None
+
+        embed = disnake.Embed(
+            title=item["title"][:256],
+            url=f"https://steamcommunity.com/sharedfiles/filedetails/?id={item_id}",
+            description=_steam_summary(item.get("description") or ""),
+            color=0x1b2838,
+        )
+        if item.get("preview_url"):
+            embed.set_thumbnail(url=item["preview_url"])
+        stats = f"⭐{item.get('favorited', 0):,}"
+        if item.get("subscriptions"):  # 指南等非模組項目沒有訂閱數
+            stats = f"👥{item['subscriptions']:,} {stats}"
+        embed.set_footer(text=f"Steam · {stats}")
+        if item.get("time_updated"):
+            embed.timestamp = datetime.fromtimestamp(int(item["time_updated"]), tz=timezone.utc)
+        return embed
+    except Exception:
+        return None
+
+
 async def _build_bilibili_opus_embed(url: str, session: aiohttp.ClientSession) -> Optional[disnake.Embed]:
     """呼叫 Bilibili API 取得動態貼文資料，建立 Embed。"""
     m = re.search(r"bilibili\.com/opus/(\d+)", url)
@@ -779,24 +834,6 @@ DOMAINS: list[dict] = [
         "default_method": "facebed.com",
     },
     {
-        "id": "steam_workshop",
-        "name": "Steam Workshop",
-        "emoji": "🛠️",
-        "patterns": [
-            r"https?://steamcommunity\.com/(sharedfiles|workshop)/filedetails/?\?(.*&)?id=\d+",
-        ],
-        "preserve_query": True,
-        "fix_methods": {
-            "FxSteam": [
-                {
-                    "regex": r"https?://steamcommunity\.com/(?:sharedfiles|workshop)/filedetails/?\?(?:.*&)?id=(\d+).*",
-                    "new": r"https://fixsteamcommunity.com/post/\1",
-                },
-            ],
-        },
-        "default_method": "FxSteam",
-    },
-    {
         "id": "tumblr",
         "name": "Tumblr",
         "emoji": "📝",
@@ -872,6 +909,16 @@ DOMAINS: list[dict] = [
         "embed_handler": _build_plurk_embed,
     },
     {
+        "id": "steam_workshop",
+        "name": "Steam Workshop",
+        "emoji": "🛠️",
+        "patterns": [
+            r"https?://steamcommunity\.com/(sharedfiles|workshop)/filedetails/?\?(.*&)?id=\d+",
+        ],
+        "preserve_query": True,
+        "embed_handler": _build_steam_workshop_embed,
+    },
+    {
         "id": "bilibili_opus",
         "name": "Bilibili 動態",
         "emoji": "📺",
@@ -933,11 +980,6 @@ def _replace_domain(url: str, old: str, new: str, scheme: str = None) -> str:
 def _apply_fix(url: str, rules: list[dict]) -> Optional[str]:
     """依序套用規則，回傳首個成功修復的 URL；無匹配則回傳 None。"""
     for rule in rules:
-        if "regex" in rule:  # 路徑需改寫的平台（如 Steam Workshop）
-            fixed = re.sub(rule["regex"], rule["new"], url, count=1, flags=re.IGNORECASE)
-            if fixed != url:
-                return fixed
-            continue
         fixed = _replace_domain(url, rule["old"], rule["new"], rule.get("scheme"))
         if fixed != url:
             return fixed

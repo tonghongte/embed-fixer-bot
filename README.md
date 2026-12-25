@@ -44,7 +44,7 @@
 | <img src="https://www.google.com/s2/favicons?domain=facebook.com&sz=64" width="16" height="16"> Facebook | facebed.com、facebed（自架） | 預設 [facebed.com](https://github.com/seriaati/facebed) 原版；自架實例（[fork](https://github.com/tonghongte/facebed)）可用 `/embed_fixer method` 切換 |
 | <img src="https://www.google.com/s2/favicons?domain=tumblr.com&sz=64" width="16" height="16"> Tumblr | fxtumblr | |
 | <img src="https://www.google.com/s2/favicons?domain=deviantart.com&sz=64" width="16" height="16"> DeviantArt | fxdeviantart | |
-| <img src="https://www.google.com/s2/favicons?domain=steamcommunity.com&sz=64" width="16" height="16"> Steam Workshop | FxSteam | `steamcommunity.com/sharedfiles/filedetails/?id=…` → `fixsteamcommunity.com/post/…` |
+| <img src="https://www.google.com/s2/favicons?domain=steamcommunity.com&sz=64" width="16" height="16"> Steam Workshop | Steam 官方 API | 顯示標題、簡短描述、縮圖、訂閱與收藏數 |
 | <img src="https://www.google.com/s2/favicons?domain=gamer.com.tw&sz=64" width="16" height="16"> 巴哈姆特電玩資訊站 | 內建爬蟲 | 場外休憩區；設定 `BAHA_UID`/`BAHA_PASSWD` 可讀取需登入的貼文 |
 | <img src="https://www.google.com/s2/favicons?domain=e-hentai.org&sz=64" width="16" height="16"> E-Hentai / ExHentai | E-Hentai API | 顯示畫廊標題、分類、評分、標籤 |
 | <img src="https://www.google.com/s2/favicons?domain=misskey.io&sz=64" width="16" height="16"> Misskey | Misskey API | 僅 `misskey.io` |
